@@ -1,0 +1,25 @@
+============================================================
+  FALL DETECTION SYSTEM – ANALYSIS REPORT
+============================================================
+  Video duration : 57.6 s
+  FPS            : 25.0
+  Total windows  : 24
+  Fall events    : 6
+
+  ACTIVITY BREAKDOWN
+  ------------------------------
+    Walking     :  25.0%  (6 windows)
+    Sitting     :  25.0%  (6 windows)
+    Lying       :  25.0%  (6 windows)
+    Falling     :  25.0%  (6 windows)
+
+  FALL EVENTS
+  ------------------------------
+    1. @ 21.6s  [frame 540–599]  conf=100.00%
+    2. @ 22.8s  [frame 570–629]  conf=100.00%
+    3. @ 24.0s  [frame 600–659]  conf=100.00%
+    4. @ 25.2s  [frame 630–689]  conf=100.00%
+    5. @ 26.4s  [frame 660–719]  conf=100.00%
+    6. @ 27.6s  [frame 690–749]  conf=100.00%
+
+============================================================

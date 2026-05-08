@@ -1,0 +1,2328 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SENTINEL — Fall Detection System</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Outfit:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3"></script>
+    <style>
+      :root {
+        --bg: #f0f2f7;
+        --surface: #ffffff;
+        --surface2: #f7f8fc;
+        --surface3: #eef0f8;
+        --border: #e0e3ef;
+        --border2: #d0d4e8;
+        --red: #e0284f;
+        --red-light: rgba(224, 40, 79, 0.1);
+        --red-dim: rgba(224, 40, 79, 0.06);
+        --green: #0db87a;
+        --green-light: rgba(13, 184, 122, 0.1);
+        --blue: #2c7be5;
+        --blue-light: rgba(44, 123, 229, 0.1);
+        --purple: #7c52d9;
+        --purple-light: rgba(124, 82, 217, 0.1);
+        --yellow: #f59f00;
+        --yellow-light: rgba(245, 159, 0, 0.1);
+        --orange: #f76707;
+        --text: #1a1d2e;
+        --text2: #4a4f6a;
+        --muted: #8890b0;
+        --font-mono: "DM Mono", monospace;
+        --font-main: "Outfit", sans-serif;
+        --shadow-sm:
+          0 1px 3px rgba(30, 40, 90, 0.08), 0 1px 2px rgba(30, 40, 90, 0.05);
+        --shadow:
+          0 4px 16px rgba(30, 40, 90, 0.1), 0 2px 6px rgba(30, 40, 90, 0.06);
+        --shadow-lg:
+          0 10px 40px rgba(30, 40, 90, 0.13), 0 4px 12px rgba(30, 40, 90, 0.08);
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font-main);
+        min-height: 100vh;
+        overflow-x: hidden;
+      }
+
+      /* Subtle dot-grid background */
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background-image: radial-gradient(
+          circle,
+          rgba(44, 123, 229, 0.12) 1px,
+          transparent 1px
+        );
+        background-size: 28px 28px;
+        pointer-events: none;
+        z-index: 0;
+      }
+
+      /* ── HEADER ── */
+      header {
+        position: relative;
+        z-index: 10;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px 40px;
+        border-bottom: 1px solid var(--border);
+        background: rgba(255, 255, 255, 0.92);
+        backdrop-filter: blur(20px);
+        box-shadow: var(--shadow-sm);
+      }
+
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .logo-icon {
+        width: 38px;
+        height: 38px;
+        background: var(--red);
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        box-shadow: 0 4px 14px rgba(224, 40, 79, 0.35);
+        animation: pulse-icon 2.5s ease-in-out infinite;
+      }
+      @keyframes pulse-icon {
+        0%,
+        100% {
+          box-shadow: 0 4px 14px rgba(224, 40, 79, 0.35);
+        }
+        50% {
+          box-shadow: 0 4px 24px rgba(224, 40, 79, 0.6);
+        }
+      }
+
+      .logo-text {
+        font-size: 19px;
+        font-weight: 800;
+        letter-spacing: 3px;
+        color: var(--text);
+      }
+      .logo-sub {
+        font-size: 9px;
+        color: var(--muted);
+        letter-spacing: 2.5px;
+        font-family: var(--font-mono);
+        text-transform: uppercase;
+        margin-top: 1px;
+      }
+
+      .header-status {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 11px;
+        font-family: var(--font-mono);
+        color: var(--text2);
+        letter-spacing: 1px;
+        background: var(--surface3);
+        border: 1px solid var(--border);
+        border-radius: 100px;
+        padding: 6px 14px;
+      }
+      .status-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--green);
+        box-shadow: 0 0 6px var(--green);
+        animation: blink 1.8s infinite;
+      }
+      @keyframes blink {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.2;
+        }
+      }
+
+      /* ── MAIN ── */
+      main {
+        position: relative;
+        z-index: 1;
+        max-width: 1300px;
+        margin: 0 auto;
+        padding: 50px 28px;
+      }
+
+      /* ── UPLOAD ── */
+      #uploadSection {
+        animation: fadeUp 0.5s ease;
+      }
+
+      .upload-hero {
+        text-align: center;
+        margin-bottom: 44px;
+      }
+      .upload-hero h1 {
+        font-size: clamp(34px, 5.5vw, 66px);
+        font-weight: 800;
+        line-height: 1.1;
+        letter-spacing: -1.5px;
+        color: var(--text);
+      }
+      .upload-hero h1 span {
+        color: var(--red);
+      }
+      .upload-hero p {
+        margin-top: 14px;
+        font-size: 16px;
+        color: var(--text2);
+        max-width: 480px;
+        margin-left: auto;
+        margin-right: auto;
+        line-height: 1.65;
+      }
+
+      .drop-zone {
+        border: 2px dashed var(--border2);
+        border-radius: 20px;
+        padding: 70px 40px;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.25s;
+        background: var(--surface);
+        position: relative;
+        overflow: hidden;
+        box-shadow: var(--shadow-sm);
+      }
+      .drop-zone::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(
+          ellipse at 50% 60%,
+          rgba(224, 40, 79, 0.05) 0%,
+          transparent 70%
+        );
+        opacity: 0;
+        transition: opacity 0.3s;
+      }
+      .drop-zone:hover::before,
+      .drop-zone.dragover::before {
+        opacity: 1;
+      }
+      .drop-zone:hover,
+      .drop-zone.dragover {
+        border-color: var(--red);
+        border-style: solid;
+        box-shadow:
+          0 0 0 4px rgba(224, 40, 79, 0.08),
+          var(--shadow);
+        transform: translateY(-2px);
+      }
+
+      .drop-icon {
+        font-size: 52px;
+        margin-bottom: 18px;
+        display: block;
+      }
+      .drop-title {
+        font-size: 22px;
+        font-weight: 700;
+        margin-bottom: 8px;
+        color: var(--text);
+      }
+      .drop-sub {
+        font-size: 14px;
+        color: var(--muted);
+        margin-bottom: 28px;
+      }
+
+      .btn-upload {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        background: var(--red);
+        color: #fff;
+        border: none;
+        padding: 13px 30px;
+        border-radius: 10px;
+        font-size: 15px;
+        font-weight: 700;
+        font-family: var(--font-main);
+        cursor: pointer;
+        letter-spacing: 0.3px;
+        transition: all 0.2s;
+        box-shadow: 0 4px 18px rgba(224, 40, 79, 0.3);
+        position: relative;
+        z-index: 2;
+      }
+      .btn-upload:hover {
+        background: #c82040;
+        box-shadow: 0 8px 28px rgba(224, 40, 79, 0.45);
+        transform: translateY(-2px);
+      }
+      .btn-upload:active {
+        transform: translateY(0);
+      }
+
+      .formats {
+        display: flex;
+        justify-content: center;
+        gap: 8px;
+        margin-top: 24px;
+        flex-wrap: wrap;
+      }
+      .fmt-badge {
+        font-family: var(--font-mono);
+        font-size: 10px;
+        color: var(--muted);
+        padding: 4px 10px;
+        border: 1px solid var(--border);
+        border-radius: 5px;
+        letter-spacing: 1px;
+        background: var(--surface2);
+      }
+
+      /* ── PROCESSING ── */
+      #processingSection {
+        display: none;
+        text-align: center;
+        padding: 80px 0;
+        animation: fadeUp 0.5s ease;
+      }
+
+      .process-ring {
+        width: 72px;
+        height: 72px;
+        border: 3px solid var(--border);
+        border-top: 3px solid var(--red);
+        border-radius: 50%;
+        animation: spin 0.85s linear infinite;
+        margin: 0 auto 28px;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      .process-title {
+        font-size: 22px;
+        font-weight: 700;
+        margin-bottom: 8px;
+        color: var(--text);
+      }
+      .process-step {
+        font-family: var(--font-mono);
+        font-size: 13px;
+        color: var(--muted);
+        letter-spacing: 1px;
+      }
+
+      .process-steps-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        max-width: 340px;
+        margin: 28px auto 0;
+      }
+      .step-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 16px;
+        border-radius: 8px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        font-size: 13px;
+        color: var(--muted);
+        font-family: var(--font-mono);
+        opacity: 0.45;
+        transition: all 0.4s;
+        box-shadow: var(--shadow-sm);
+      }
+      .step-item.active {
+        opacity: 1;
+        color: var(--text);
+        border-color: rgba(224, 40, 79, 0.4);
+        background: rgba(224, 40, 79, 0.04);
+      }
+      .step-item.done {
+        opacity: 0.8;
+        color: var(--green);
+        border-color: rgba(13, 184, 122, 0.3);
+        background: rgba(13, 184, 122, 0.04);
+      }
+      .step-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--border2);
+        flex-shrink: 0;
+      }
+      .step-item.active .step-dot {
+        background: var(--red);
+        box-shadow: 0 0 8px rgba(224, 40, 79, 0.6);
+        animation: blink 1s infinite;
+      }
+      .step-item.done .step-dot {
+        background: var(--green);
+      }
+
+      /* ── RESULTS ── */
+      #resultsSection {
+        display: none;
+        animation: fadeUp 0.6s ease;
+      }
+
+      @keyframes fadeUp {
+        from {
+          opacity: 0;
+          transform: translateY(20px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .results-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 32px;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      .results-title {
+        font-size: 26px;
+        font-weight: 800;
+        letter-spacing: -0.5px;
+        color: var(--text);
+      }
+      .results-title span {
+        color: var(--red);
+      }
+
+      .results-actions {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+
+      .btn-reset {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: var(--surface);
+        color: var(--text2);
+        border: 1px solid var(--border2);
+        padding: 10px 18px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-family: var(--font-main);
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s;
+        box-shadow: var(--shadow-sm);
+      }
+      .btn-reset:hover {
+        color: var(--text);
+        border-color: var(--blue);
+        box-shadow: var(--shadow);
+      }
+
+      .btn-export {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: var(--blue);
+        color: #fff;
+        border: none;
+        padding: 10px 18px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-family: var(--font-main);
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.2s;
+        box-shadow: 0 4px 14px rgba(44, 123, 229, 0.3);
+      }
+      .btn-export:hover {
+        background: #1d65cb;
+        box-shadow: 0 6px 20px rgba(44, 123, 229, 0.4);
+        transform: translateY(-1px);
+      }
+
+      /* Fall alert banner */
+      .fall-banner {
+        background: linear-gradient(
+          135deg,
+          rgba(224, 40, 79, 0.09),
+          rgba(224, 40, 79, 0.04)
+        );
+        border: 1.5px solid rgba(224, 40, 79, 0.35);
+        border-radius: 14px;
+        padding: 18px 26px;
+        margin-bottom: 28px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        box-shadow: 0 4px 20px rgba(224, 40, 79, 0.1);
+      }
+      .fall-banner.hidden {
+        display: none !important;
+      }
+      .banner-icon {
+        font-size: 30px;
+      }
+      .banner-text h3 {
+        font-size: 17px;
+        font-weight: 800;
+        color: var(--red);
+        margin-bottom: 3px;
+        letter-spacing: 0.3px;
+      }
+      .banner-text p {
+        font-size: 13px;
+        color: #a0304a;
+        font-family: var(--font-mono);
+      }
+
+      /* Safe banner */
+      .safe-banner {
+        background: linear-gradient(
+          135deg,
+          rgba(13, 184, 122, 0.08),
+          rgba(13, 184, 122, 0.03)
+        );
+        border: 1.5px solid rgba(13, 184, 122, 0.3);
+        border-radius: 14px;
+        padding: 18px 26px;
+        margin-bottom: 28px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+      }
+      .safe-banner.hidden {
+        display: none !important;
+      }
+      .safe-banner .banner-text h3 {
+        color: var(--green);
+      }
+      .safe-banner .banner-text p {
+        color: #0a8a5c;
+      }
+
+      /* ── SECTION LABEL ── */
+      .section-label {
+        font-size: 10px;
+        font-family: var(--font-mono);
+        color: var(--muted);
+        letter-spacing: 2.5px;
+        text-transform: uppercase;
+        margin-bottom: 14px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .section-label::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: var(--border);
+      }
+
+      /* ── RISK ASSESSMENT ── */
+      .risk-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 24px 28px;
+        margin-bottom: 32px;
+        box-shadow: var(--shadow-sm);
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        gap: 24px;
+        align-items: center;
+      }
+      @media (max-width: 700px) {
+        .risk-card {
+          grid-template-columns: 1fr;
+        }
+      }
+      .risk-level-badge {
+        width: 90px;
+        height: 90px;
+        border-radius: 50%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 500;
+        letter-spacing: 1px;
+        border: 3px solid;
+        flex-shrink: 0;
+      }
+      .risk-level-badge.safe {
+        border-color: var(--green);
+        color: var(--green);
+        background: rgba(13, 184, 122, 0.08);
+      }
+      .risk-level-badge.medium {
+        border-color: var(--yellow);
+        color: var(--yellow);
+        background: rgba(245, 159, 0, 0.08);
+      }
+      .risk-level-badge.high {
+        border-color: var(--red);
+        color: var(--red);
+        background: rgba(224, 40, 79, 0.08);
+      }
+      .risk-level-icon {
+        font-size: 26px;
+        margin-bottom: 2px;
+      }
+      .risk-label {
+        font-size: 9px;
+        letter-spacing: 1.5px;
+        margin-top: 2px;
+      }
+      .risk-info h3 {
+        font-size: 18px;
+        font-weight: 700;
+        margin-bottom: 6px;
+        color: var(--text);
+      }
+      .risk-info p {
+        font-size: 13px;
+        color: var(--text2);
+        line-height: 1.6;
+      }
+      .risk-meter {
+        min-width: 160px;
+      }
+      .risk-meter-label {
+        font-size: 10px;
+        font-family: var(--font-mono);
+        color: var(--muted);
+        letter-spacing: 1px;
+        margin-bottom: 6px;
+      }
+      .risk-meter-bar {
+        height: 8px;
+        background: var(--border);
+        border-radius: 99px;
+        overflow: hidden;
+        margin-bottom: 8px;
+      }
+      .risk-meter-fill {
+        height: 100%;
+        border-radius: 99px;
+        transition: width 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .risk-meter-val {
+        font-size: 24px;
+        font-weight: 800;
+        font-family: var(--font-mono);
+      }
+
+      /* ── STATS GRID ── */
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+        gap: 12px;
+        margin-bottom: 32px;
+      }
+      .stat-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 18px 20px;
+        position: relative;
+        overflow: hidden;
+        transition:
+          transform 0.2s,
+          box-shadow 0.2s;
+        box-shadow: var(--shadow-sm);
+      }
+      .stat-card:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--shadow);
+      }
+      .stat-card::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 3px;
+        background: var(--accent, var(--border));
+        opacity: 0.8;
+      }
+      .stat-card.red {
+        --accent: var(--red);
+      }
+      .stat-card.green {
+        --accent: var(--green);
+      }
+      .stat-card.blue {
+        --accent: var(--blue);
+      }
+      .stat-card.purple {
+        --accent: var(--purple);
+      }
+      .stat-card.yellow {
+        --accent: var(--yellow);
+      }
+      .stat-card.orange {
+        --accent: var(--orange);
+      }
+      .stat-label {
+        font-size: 9px;
+        font-family: var(--font-mono);
+        color: var(--muted);
+        letter-spacing: 1.5px;
+        text-transform: uppercase;
+        margin-bottom: 8px;
+      }
+      .stat-value {
+        font-size: 28px;
+        font-weight: 800;
+        line-height: 1;
+        margin-bottom: 4px;
+      }
+      .stat-card.red .stat-value {
+        color: var(--red);
+      }
+      .stat-card.green .stat-value {
+        color: var(--green);
+      }
+      .stat-card.blue .stat-value {
+        color: var(--blue);
+      }
+      .stat-card.purple .stat-value {
+        color: var(--purple);
+      }
+      .stat-card.yellow .stat-value {
+        color: var(--yellow);
+      }
+      .stat-card.orange .stat-value {
+        color: var(--orange);
+      }
+      .stat-sub {
+        font-size: 11px;
+        color: var(--muted);
+        font-family: var(--font-mono);
+      }
+
+      /* ── FRAME BREAKDOWN ── */
+      .frame-breakdown {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 22px 26px;
+        margin-bottom: 32px;
+        box-shadow: var(--shadow-sm);
+      }
+      .card-title {
+        font-size: 14px;
+        font-weight: 700;
+        margin-bottom: 18px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--text);
+      }
+      .frame-row {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 14px;
+      }
+      .frame-row:last-child {
+        margin-bottom: 0;
+      }
+      .frame-row-label {
+        font-size: 11px;
+        font-family: var(--font-mono);
+        color: var(--text2);
+        width: 170px;
+        flex-shrink: 0;
+      }
+      .frame-bar-bg {
+        flex: 1;
+        height: 10px;
+        background: var(--surface3);
+        border-radius: 99px;
+        overflow: hidden;
+      }
+      .frame-bar-fill {
+        height: 100%;
+        border-radius: 99px;
+        transition: width 1s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .frame-bar-fill.total {
+        background: linear-gradient(90deg, var(--blue), var(--purple));
+      }
+      .frame-bar-fill.motion {
+        background: linear-gradient(90deg, var(--green), #00b8d9);
+      }
+      .frame-bar-fill.static {
+        background: linear-gradient(90deg, #bfc5d8, #9aa0b8);
+      }
+      .frame-bar-fill.skeleton {
+        background: linear-gradient(90deg, var(--yellow), var(--orange));
+      }
+      .frame-row-value {
+        font-size: 13px;
+        font-family: var(--font-mono);
+        font-weight: 600;
+        width: 80px;
+        text-align: right;
+        flex-shrink: 0;
+      }
+
+      /* ── POSE SUCCESS ── */
+      .pose-success-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin-bottom: 32px;
+      }
+      @media (max-width: 700px) {
+        .pose-success-row {
+          grid-template-columns: 1fr;
+        }
+      }
+      .mini-stat-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 20px 22px;
+        box-shadow: var(--shadow-sm);
+      }
+      .mini-stat-card h4 {
+        font-size: 12px;
+        font-family: var(--font-mono);
+        color: var(--muted);
+        letter-spacing: 1.5px;
+        text-transform: uppercase;
+        margin-bottom: 14px;
+      }
+      .success-bar-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 10px;
+      }
+      .success-bar-label {
+        font-size: 12px;
+        font-family: var(--font-mono);
+        color: var(--text2);
+        width: 130px;
+        flex-shrink: 0;
+      }
+      .success-bar-bg {
+        flex: 1;
+        height: 8px;
+        background: var(--surface3);
+        border-radius: 99px;
+        overflow: hidden;
+      }
+      .success-bar-fill {
+        height: 100%;
+        border-radius: 99px;
+        transition: width 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .success-bar-val {
+        font-size: 12px;
+        font-family: var(--font-mono);
+        font-weight: 600;
+        width: 40px;
+        text-align: right;
+        flex-shrink: 0;
+      }
+      .model-config-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .cfg-item {
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px 14px;
+      }
+      .cfg-key {
+        font-size: 9px;
+        font-family: var(--font-mono);
+        color: var(--muted);
+        letter-spacing: 1.5px;
+        text-transform: uppercase;
+        margin-bottom: 4px;
+      }
+      .cfg-val {
+        font-size: 15px;
+        font-weight: 700;
+        font-family: var(--font-mono);
+        color: var(--text);
+      }
+
+      /* ── FALL EVENTS TABLE ── */
+      .fall-events-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 22px 26px;
+        margin-bottom: 32px;
+        box-shadow: var(--shadow-sm);
+      }
+      .fall-event-table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      .fall-event-table th {
+        text-align: left;
+        padding: 8px 12px;
+        font-size: 9px;
+        font-family: var(--font-mono);
+        color: var(--muted);
+        letter-spacing: 1.5px;
+        text-transform: uppercase;
+        border-bottom: 1px solid var(--border);
+      }
+      .fall-event-table td {
+        padding: 10px 12px;
+        font-size: 13px;
+        border-bottom: 1px solid var(--surface3);
+        vertical-align: middle;
+      }
+      .fall-event-table tr:last-child td {
+        border-bottom: none;
+      }
+      .fall-event-table tr:hover td {
+        background: var(--red-dim);
+      }
+      .fall-time-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(224, 40, 79, 0.1);
+        color: var(--red);
+        font-family: var(--font-mono);
+        font-size: 13px;
+        font-weight: 500;
+        padding: 4px 10px;
+        border-radius: 6px;
+      }
+      .conf-bar-inline {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .conf-bar-bg {
+        flex: 1;
+        height: 6px;
+        background: var(--surface3);
+        border-radius: 99px;
+        overflow: hidden;
+        max-width: 100px;
+      }
+      .conf-bar-red {
+        height: 100%;
+        border-radius: 99px;
+        background: var(--red);
+      }
+      .no-falls-msg {
+        text-align: center;
+        padding: 28px;
+        color: var(--muted);
+        font-family: var(--font-mono);
+        font-size: 13px;
+      }
+      .no-falls-msg span {
+        font-size: 24px;
+        display: block;
+        margin-bottom: 8px;
+      }
+
+      /* ── CHARTS ROW ── */
+      .charts-row {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 18px;
+        margin-bottom: 32px;
+      }
+      @media (max-width: 900px) {
+        .charts-row {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .charts-row-3 {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 18px;
+        margin-bottom: 32px;
+      }
+      @media (max-width: 900px) {
+        .charts-row-3 {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .chart-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 22px;
+        box-shadow: var(--shadow-sm);
+      }
+      .chart-canvas-wrap {
+        position: relative;
+        height: 260px;
+      }
+
+      /* ── TIMELINE TABLE ── */
+      .timeline-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 22px;
+        margin-bottom: 28px;
+        box-shadow: var(--shadow-sm);
+        overflow: hidden;
+      }
+      .tl-scroll {
+        max-height: 420px;
+        overflow-y: auto;
+      }
+      .tl-scroll::-webkit-scrollbar {
+        width: 5px;
+      }
+      .tl-scroll::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      .tl-scroll::-webkit-scrollbar-thumb {
+        background: var(--border2);
+        border-radius: 99px;
+      }
+
+      .tl-header {
+        display: grid;
+        grid-template-columns: 80px 70px 100px 1fr 70px 90px;
+        gap: 10px;
+        padding: 8px 14px;
+        font-size: 9px;
+        font-family: var(--font-mono);
+        color: var(--muted);
+        letter-spacing: 1.5px;
+        text-transform: uppercase;
+        border-bottom: 1px solid var(--border);
+        margin-bottom: 4px;
+        position: sticky;
+        top: 0;
+        background: var(--surface);
+        z-index: 2;
+      }
+      .tl-row {
+        display: grid;
+        grid-template-columns: 80px 70px 100px 1fr 70px 90px;
+        gap: 10px;
+        align-items: center;
+        padding: 9px 14px;
+        border-radius: 8px;
+        margin-bottom: 3px;
+        border: 1px solid transparent;
+        transition:
+          background 0.15s,
+          border-color 0.15s;
+      }
+      .tl-row:hover {
+        background: var(--surface2);
+      }
+      .tl-row.is-fall {
+        background: rgba(224, 40, 79, 0.05);
+        border-color: rgba(224, 40, 79, 0.2);
+      }
+      .tl-time {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--text2);
+      }
+      .tl-win {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .tl-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 3px 9px;
+        border-radius: 5px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.3px;
+      }
+      .badge-Walking {
+        background: rgba(13, 184, 122, 0.12);
+        color: var(--green);
+      }
+      .badge-Sitting {
+        background: rgba(44, 123, 229, 0.12);
+        color: var(--blue);
+      }
+      .badge-Lying {
+        background: rgba(124, 82, 217, 0.12);
+        color: var(--purple);
+      }
+      .badge-Falling {
+        background: rgba(224, 40, 79, 0.12);
+        color: var(--red);
+      }
+      .tl-bars {
+        display: flex;
+        gap: 3px;
+        align-items: center;
+      }
+      .mini-bar {
+        height: 20px;
+        border-radius: 3px;
+        min-width: 3px;
+      }
+      .tl-conf {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 700;
+        text-align: right;
+      }
+      .tl-conf.fall {
+        color: var(--red);
+      }
+      .tl-conf.ok {
+        color: var(--green);
+      }
+      .tl-alert {
+        display: flex;
+        justify-content: flex-end;
+      }
+      .alert-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        background: var(--red);
+        color: #fff;
+        padding: 3px 9px;
+        border-radius: 5px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        box-shadow: 0 2px 8px rgba(224, 40, 79, 0.35);
+        animation: pulse-chip 2s infinite;
+      }
+      .safe-chip {
+        font-size: 11px;
+        color: var(--muted);
+        font-family: var(--font-mono);
+      }
+      @keyframes pulse-chip {
+        0%,
+        100% {
+          box-shadow: 0 2px 8px rgba(224, 40, 79, 0.35);
+        }
+        50% {
+          box-shadow: 0 2px 16px rgba(224, 40, 79, 0.6);
+        }
+      }
+      .no-data {
+        text-align: center;
+        padding: 40px;
+        color: var(--muted);
+        font-family: var(--font-mono);
+        font-size: 13px;
+      }
+
+      /* ── FOOTER ── */
+      footer {
+        position: relative;
+        z-index: 1;
+        border-top: 1px solid var(--border);
+        padding: 18px 40px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 11px;
+        font-family: var(--font-mono);
+        color: var(--muted);
+        letter-spacing: 1px;
+        background: rgba(255, 255, 255, 0.8);
+        backdrop-filter: blur(12px);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="logo">
+        <div class="logo-icon">🛡</div>
+        <div>
+          <div class="logo-sub">Fall Detection System</div>
+        </div>
+      </div>
+      <div class="header-status">
+    </header>
+
+    <main>
+      <!-- ── UPLOAD ── -->
+      <div id="uploadSection">
+        <div class="upload-hero">
+          <h1>Detect Falls<br /><span>Instantly.</span></h1>
+          <p>
+            Upload any surveillance or CCTV video and our AI model will analyze
+            every frame for fall events using skeleton-based pose estimation.
+          </p>
+        </div>
+
+        <!-- FIX: onclick on drop-zone + stopPropagation on button -->
+        <div
+          class="drop-zone"
+          id="dropZone"
+          onclick="triggerFileInput(event)"
+          ondragover="handleDragOver(event)"
+          ondragleave="handleDragLeave(event)"
+          ondrop="handleDrop(event)"
+        >
+          <span class="drop-icon">🎬</span>
+          <div class="drop-title">Drop your video here</div>
+          <div class="drop-sub">or click anywhere to browse files</div>
+          <button class="btn-upload" onclick="triggerFileInputBtn(event)">
+            ▶ &nbsp;Choose Video File
+          </button>
+          <input
+            type="file"
+            id="fileInput"
+            accept="video/*"
+            onchange="handleFileSelect(event)"
+            style="display: none"
+          />
+          <div class="formats">
+            <span class="fmt-badge">MP4</span>
+            <span class="fmt-badge">AVI</span>
+            <span class="fmt-badge">MOV</span>
+            <span class="fmt-badge">MKV</span>
+            <span class="fmt-badge">MAX 200MB</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── PROCESSING ── -->
+      <div id="processingSection">
+        <div class="process-ring"></div>
+        <div class="process-title">Analyzing Video</div>
+        <div class="process-step" id="processStep">
+          Initializing pipeline...
+        </div>
+        <div class="process-steps-list">
+          <div class="step-item" id="s0">
+            <div class="step-dot"></div>
+            Uploading video
+          </div>
+          <div class="step-item" id="s1">
+            <div class="step-dot"></div>
+            Detecting motion frames
+          </div>
+          <div class="step-item" id="s2">
+            <div class="step-dot"></div>
+            Extracting pose skeletons
+          </div>
+          <div class="step-item" id="s3">
+            <div class="step-dot"></div>
+            Running fall detection model
+          </div>
+          <div class="step-item" id="s4">
+            <div class="step-dot"></div>
+            Generating report
+          </div>
+        </div>
+      </div>
+
+      <!-- ── RESULTS ── -->
+      <div id="resultsSection">
+        <div class="results-header">
+          <div class="results-title">Analysis <span>Report</span></div>
+          <div class="results-actions">
+            <button class="btn-export" onclick="exportReport()">
+              ⬇ Export Report
+            </button>
+            <button class="btn-reset" onclick="resetPage()">
+              ← New Analysis
+            </button>
+          </div>
+        </div>
+
+        <!-- Banners -->
+        <div class="fall-banner hidden" id="fallBanner">
+          <div class="banner-icon">🚨</div>
+          <div class="banner-text">
+            <h3 id="bannerTitle">FALL EVENT DETECTED</h3>
+            <p id="bannerSub">Immediate attention required</p>
+          </div>
+        </div>
+        <div class="safe-banner hidden" id="safeBanner">
+          <div class="banner-icon">✅</div>
+          <div class="banner-text">
+            <h3>NO FALL EVENTS DETECTED</h3>
+            <p id="safeSub">
+              All activity classified as normal throughout the video
+            </p>
+          </div>
+        </div>
+
+        <!-- Section 0: Risk Assessment -->
+        <div class="section-label">00 — RISK ASSESSMENT</div>
+        <div class="risk-card" id="riskCard">
+          <div class="risk-level-badge" id="riskBadge">
+            <div class="risk-level-icon" id="riskIcon">✅</div>
+            <div class="risk-label" id="riskLabel">SAFE</div>
+          </div>
+          <div class="risk-info">
+            <h3 id="riskTitle">No Risk Detected</h3>
+            <p id="riskDesc">
+              No fall events were identified in this video. The subject appears
+              to be moving normally throughout the recording.
+            </p>
+          </div>
+          <div class="risk-meter">
+            <div class="risk-meter-label">FALL RISK SCORE</div>
+            <div class="risk-meter-bar">
+              <div
+                class="risk-meter-fill"
+                id="riskFill"
+                style="width: 0%; background: var(--green)"
+              ></div>
+            </div>
+            <div
+              class="risk-meter-val"
+              id="riskScore"
+              style="color: var(--green)"
+            >
+              0%
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 1: Video Intelligence -->
+        <div class="section-label">01 — VIDEO INTELLIGENCE</div>
+        <div class="stats-grid" id="statsGrid"></div>
+
+        <!-- Section 2: Frame Analysis -->
+        <div class="section-label">02 — FRAME SELECTION PIPELINE</div>
+        <div class="frame-breakdown">
+          <div class="card-title">📊 Frame Processing Breakdown</div>
+          <div id="frameRows"></div>
+        </div>
+
+        <!-- Section 3: Pose & Model Config -->
+        <div class="section-label">03 — POSE DETECTION &amp; MODEL CONFIG</div>
+        <div class="pose-success-row">
+          <div class="mini-stat-card">
+            <h4>Pose Detection Performance</h4>
+            <div class="success-bar-row">
+              <span class="success-bar-label">Detection Success</span>
+              <div class="success-bar-bg">
+                <div
+                  class="success-bar-fill"
+                  id="poseSuccessBar"
+                  style="width: 0%; background: var(--green)"
+                ></div>
+              </div>
+              <span class="success-bar-val" id="poseSuccessVal">0%</span>
+            </div>
+            <div class="success-bar-row">
+              <span class="success-bar-label">Frames Missed</span>
+              <div class="success-bar-bg">
+                <div
+                  class="success-bar-fill"
+                  id="poseMissBar"
+                  style="width: 0%; background: var(--red)"
+                ></div>
+              </div>
+              <span class="success-bar-val" id="poseMissVal">0%</span>
+            </div>
+            <div class="success-bar-row">
+              <span class="success-bar-label">Motion Coverage</span>
+              <div class="success-bar-bg">
+                <div
+                  class="success-bar-fill"
+                  id="motionCoverBar"
+                  style="width: 0%; background: var(--blue)"
+                ></div>
+              </div>
+              <span class="success-bar-val" id="motionCoverVal">0%</span>
+            </div>
+          </div>
+          <div class="mini-stat-card">
+            <h4>Model Configuration</h4>
+            <div class="model-config-grid" id="modelConfigGrid"></div>
+          </div>
+        </div>
+
+        <!-- Section 4: Fall Events Table -->
+        <div class="section-label">04 — FALL EVENT TIMESTAMPS</div>
+        <div class="fall-events-card">
+          <div class="card-title">🚨 Detected Fall Events</div>
+          <div id="fallEventsTable"></div>
+        </div>
+
+        <!-- Section 5: Activity Analysis Charts -->
+        <div class="section-label">05 — ACTIVITY ANALYSIS</div>
+        <div class="charts-row">
+          <div class="chart-card">
+            <div class="card-title">📈 Activity Probability Over Time</div>
+            <div class="chart-canvas-wrap">
+              <canvas id="timelineChart"></canvas>
+            </div>
+          </div>
+          <div class="chart-card">
+            <div class="card-title">🥧 Activity Distribution</div>
+            <div class="chart-canvas-wrap">
+              <canvas id="distChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Confidence Distribution -->
+        <div class="charts-row-3">
+          <div class="chart-card">
+            <div class="card-title">📊 Falling Confidence Distribution</div>
+            <div class="chart-canvas-wrap" style="height: 200px">
+              <canvas id="confDistChart"></canvas>
+            </div>
+          </div>
+          <div class="chart-card">
+            <div class="card-title">📊 Per-Class Avg Probability</div>
+            <div class="chart-canvas-wrap" style="height: 200px">
+              <canvas id="avgProbChart"></canvas>
+            </div>
+          </div>
+          <div class="chart-card">
+            <div class="card-title">📊 Fall Risk Over Time</div>
+            <div class="chart-canvas-wrap" style="height: 200px">
+              <canvas id="riskOverTimeChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 6: Detection Timeline -->
+        <div class="section-label">06 — DETECTION TIMELINE</div>
+        <div class="timeline-card">
+          <div class="card-title">🕐 Window-by-Window Results</div>
+          <div class="tl-header">
+            <span>TIME</span>
+            <span>WIN #</span>
+            <span>ACTIVITY</span>
+            <span>PROBABILITY BARS</span>
+            <span>CONF</span>
+            <span>STATUS</span>
+          </div>
+          <div class="tl-scroll">
+            <div id="timelineRows"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer>
+      <span>SENTINEL v1.0 — DSTE-UR MODEL</span>
+      <span id="footerDevice">CPU MODE</span>
+      <span>POSE: MEDIAPIPE · JOINTS: 33</span>
+    </footer>
+
+    <script>
+      let chartTimeline = null;
+      let chartDist = null;
+      let chartConfDist = null;
+      let chartAvgProb = null;
+      let chartRiskOverTime = null;
+      let lastReportData = null;
+
+      /* ── FILE INPUT FIXES ── */
+      function triggerFileInput(e) {
+        // Only trigger if click is directly on the drop-zone, not its children
+        if (e.target === document.getElementById("dropZone")) {
+          openFileDialog();
+        }
+      }
+      function triggerFileInputBtn(e) {
+        e.stopPropagation(); // Prevent drop-zone click from double-firing
+        openFileDialog();
+      }
+      function openFileDialog() {
+        const fi = document.getElementById("fileInput");
+        fi.value = ""; // Reset so same file can be re-selected
+        fi.click();
+      }
+
+      /* ── DRAG & DROP ── */
+      function handleDragOver(e) {
+        e.preventDefault();
+        document.getElementById("dropZone").classList.add("dragover");
+      }
+      function handleDragLeave(e) {
+        if (!document.getElementById("dropZone").contains(e.relatedTarget)) {
+          document.getElementById("dropZone").classList.remove("dragover");
+        }
+      }
+      function handleDrop(e) {
+        e.preventDefault();
+        document.getElementById("dropZone").classList.remove("dragover");
+        const file = e.dataTransfer.files[0];
+        if (file) uploadVideo(file);
+      }
+      function handleFileSelect(e) {
+        const file = e.target.files[0];
+        if (file) uploadVideo(file);
+      }
+
+      /* ── UPLOAD & PROCESS ── */
+      function uploadVideo(file) {
+        document.getElementById("uploadSection").style.display = "none";
+        document.getElementById("processingSection").style.display = "block";
+        document.getElementById("resultsSection").style.display = "none";
+
+        const steps = ["s0", "s1", "s2", "s3", "s4"];
+        const msgs = [
+          "Uploading video...",
+          "Detecting motion frames...",
+          "Extracting pose skeletons...",
+          "Running AI model...",
+          "Building report...",
+        ];
+        let idx = 0;
+
+        function advance() {
+          if (idx > 0)
+            document.getElementById(steps[idx - 1]).className =
+              "step-item done";
+          if (idx < steps.length) {
+            document.getElementById(steps[idx]).className = "step-item active";
+            document.getElementById("processStep").textContent = msgs[idx];
+            idx++;
+          }
+        }
+        advance();
+        const iv = setInterval(advance, 4000);
+
+        const fd = new FormData();
+        fd.append("video", file);
+
+        fetch("/predict", { method: "POST", body: fd })
+          .then((r) => r.json())
+          .then((data) => {
+            clearInterval(iv);
+            steps.forEach(
+              (s) => (document.getElementById(s).className = "step-item done"),
+            );
+            if (data.error) {
+              alert("Error: " + data.error);
+              resetPage();
+              return;
+            }
+            setTimeout(() => showResults(data), 400);
+          })
+          .catch((err) => {
+            clearInterval(iv);
+            alert("Network Error: " + err);
+            resetPage();
+          });
+      }
+
+      /* ── SHOW RESULTS ── */
+      function showResults(data) {
+        document.getElementById("processingSection").style.display = "none";
+        document.getElementById("resultsSection").style.display = "block";
+        lastReportData = data;
+
+        document.getElementById("footerDevice").textContent =
+          data.device.toUpperCase() + " MODE";
+
+        /* ── BANNERS ── */
+        const fallBanner = document.getElementById("fallBanner");
+        const safeBanner = document.getElementById("safeBanner");
+        if (data.total_falls > 0) {
+          fallBanner.classList.remove("hidden");
+          safeBanner.classList.add("hidden");
+          document.getElementById("bannerTitle").textContent =
+            `${data.total_falls} FALL EVENT${data.total_falls > 1 ? "S" : ""} DETECTED`;
+          document.getElementById("bannerSub").textContent =
+            `Found in ${data.total_falls} of ${data.total_windows} analysis windows — Immediate review recommended`;
+        } else {
+          fallBanner.classList.add("hidden");
+          safeBanner.classList.remove("hidden");
+          document.getElementById("safeSub").textContent =
+            `Analyzed ${data.total_windows} windows across ${data.duration_str} — No falls detected`;
+        }
+
+        /* ── RISK ASSESSMENT ── */
+        const fallPct =
+          data.total_windows > 0
+            ? Math.round((data.total_falls / data.total_windows) * 100)
+            : 0;
+        const badge = document.getElementById("riskBadge");
+        const fill = document.getElementById("riskFill");
+        const score = document.getElementById("riskScore");
+        const title = document.getElementById("riskTitle");
+        const desc = document.getElementById("riskDesc");
+        const icon = document.getElementById("riskIcon");
+        const label = document.getElementById("riskLabel");
+
+        if (fallPct === 0) {
+          badge.className = "risk-level-badge safe";
+          icon.textContent = "✅";
+          label.textContent = "SAFE";
+          title.textContent = "No Risk Detected";
+          desc.textContent = `No fall events were identified. The subject appears to be moving normally throughout all ${data.total_windows} windows analyzed.`;
+          fill.style.cssText = `width:${fallPct}%; background: var(--green);`;
+          score.style.color = "var(--green)";
+        } else if (fallPct < 30) {
+          badge.className = "risk-level-badge medium";
+          icon.textContent = "⚠️";
+          label.textContent = "MEDIUM";
+          title.textContent = "Low-to-Medium Risk Detected";
+          desc.textContent = `${data.total_falls} fall event(s) detected (${fallPct}% of windows). Monitor the subject and review the timestamps below.`;
+          fill.style.cssText = `width:${fallPct}%; background: var(--yellow);`;
+          score.style.color = "var(--yellow)";
+        } else {
+          badge.className = "risk-level-badge high";
+          icon.textContent = "🚨";
+          label.textContent = "HIGH RISK";
+          title.textContent = "High Fall Risk — Urgent Review Required";
+          desc.textContent = `${data.total_falls} fall event(s) detected across ${fallPct}% of analyzed windows. Immediate attention is strongly recommended.`;
+          fill.style.cssText = `width:${fallPct}%; background: var(--red);`;
+          score.style.color = "var(--red)";
+        }
+        score.textContent = fallPct + "%";
+
+        /* ── STATS CARDS ── */
+        const maxConf = data.results.length
+          ? Math.max(
+              ...data.results.filter((r) => r.is_fall).map((r) => r.confidence),
+              0,
+            )
+          : 0;
+        const peakFallTime = data.results.find((r) => r.confidence === maxConf);
+
+        const cards = [
+          {
+            label: "FALL EVENTS",
+            value: data.total_falls,
+            sub:
+              data.total_falls > 0
+                ? "⚠ ALERT — review required"
+                : "✓ NO FALLS FOUND",
+            cls: data.total_falls > 0 ? "red" : "green",
+          },
+          {
+            label: "TOTAL FRAMES",
+            value: data.total_frames.toLocaleString(),
+            sub: `@ ${data.fps} fps · ${data.resolution}`,
+            cls: "blue",
+          },
+          {
+            label: "MOTION FRAMES",
+            value: data.non_static_frames.toLocaleString(),
+            sub: `${data.motion_pct}% of total frames`,
+            cls: "green",
+          },
+          {
+            label: "STATIC SKIPPED",
+            value: data.static_frames.toLocaleString(),
+            sub: `${data.static_pct}% skipped by filter`,
+            cls: "purple",
+          },
+          {
+            label: "SKELETONS FOUND",
+            value: data.skeletons.toLocaleString(),
+            sub: `${data.pose_failed} frames missed`,
+            cls: "yellow",
+          },
+          {
+            label: "WINDOWS ANALYZED",
+            value: data.total_windows,
+            sub: `Window=60 · Stride=15`,
+            cls: "blue",
+          },
+          {
+            label: "VIDEO DURATION",
+            value: data.duration_str,
+            sub: `${data.duration}s · ${data.fps} fps`,
+            cls: "orange",
+          },
+          {
+            label: "PEAK FALL CONF",
+            value: maxConf ? maxConf.toFixed(1) + "%" : "N/A",
+            sub: peakFallTime
+              ? `at ${peakFallTime.time_str}`
+              : "no falls detected",
+            cls: maxConf > 0 ? "red" : "green",
+          },
+        ];
+        document.getElementById("statsGrid").innerHTML = cards
+          .map(
+            (c) => `
+    <div class="stat-card ${c.cls}">
+      <div class="stat-label">${c.label}</div>
+      <div class="stat-value">${c.value}</div>
+      <div class="stat-sub">${c.sub}</div>
+    </div>
+  `,
+          )
+          .join("");
+
+        /* ── FRAME BREAKDOWN ── */
+        const maxF = data.total_frames;
+        const frameRows = [
+          {
+            label: "TOTAL FRAMES",
+            value: data.total_frames,
+            pct: 100,
+            cls: "total",
+            color: "var(--blue)",
+          },
+          {
+            label: "MOTION FRAMES SELECTED",
+            value: data.non_static_frames,
+            pct: data.motion_pct,
+            cls: "motion",
+            color: "var(--green)",
+          },
+          {
+            label: "STATIC FRAMES SKIPPED",
+            value: data.static_frames,
+            pct: data.static_pct,
+            cls: "static",
+            color: "var(--muted)",
+          },
+          {
+            label: "SKELETONS EXTRACTED",
+            value: data.skeletons,
+            pct: Math.min(
+              100,
+              Math.round((data.skeletons / Math.max(maxF, 1)) * 100),
+            ),
+            cls: "skeleton",
+            color: "var(--yellow)",
+          },
+        ];
+        document.getElementById("frameRows").innerHTML = frameRows
+          .map(
+            (r) => `
+    <div class="frame-row">
+      <div class="frame-row-label">${r.label}</div>
+      <div class="frame-bar-bg"><div class="frame-bar-fill ${r.cls}" style="width:${r.pct}%"></div></div>
+      <div class="frame-row-value" style="color:${r.color}">${r.value.toLocaleString()}</div>
+    </div>
+  `,
+          )
+          .join("");
+
+        /* ── POSE SUCCESS RATES ── */
+        const successPct =
+          data.non_static_frames > 0
+            ? Math.round((data.skeletons / data.non_static_frames) * 100)
+            : 0;
+        const missPct = 100 - successPct;
+        document.getElementById("poseSuccessBar").style.width =
+          successPct + "%";
+        document.getElementById("poseSuccessVal").textContent =
+          successPct + "%";
+        document.getElementById("poseMissBar").style.width = missPct + "%";
+        document.getElementById("poseMissVal").textContent = missPct + "%";
+        document.getElementById("motionCoverBar").style.width =
+          data.motion_pct + "%";
+        document.getElementById("motionCoverVal").textContent =
+          data.motion_pct + "%";
+
+        /* ── MODEL CONFIG ── */
+        const cfgItems = [
+          { key: "DEVICE", val: data.device.toUpperCase() },
+          { key: "JOINTS", val: "33 (MediaPipe)" },
+          { key: "WINDOW", val: "60 frames" },
+          { key: "STRIDE", val: "15 frames" },
+          { key: "CLASSES", val: "Walking / Sitting / Lying / Falling" },
+          { key: "THRESHOLD", val: "80.0% (fall)" },
+        ];
+        document.getElementById("modelConfigGrid").innerHTML = cfgItems
+          .map(
+            (c) => `
+    <div class="cfg-item">
+      <div class="cfg-key">${c.key}</div>
+      <div class="cfg-val" style="font-size:${c.val.length > 10 ? "11px" : "14px"}">${c.val}</div>
+    </div>
+  `,
+          )
+          .join("");
+
+        /* ── FALL EVENTS TABLE ── */
+        const fallEvents = data.results.filter((r) => r.is_fall);
+        const ftDiv = document.getElementById("fallEventsTable");
+        if (fallEvents.length === 0) {
+          ftDiv.innerHTML = `<div class="no-falls-msg"><span>✅</span>No fall events detected in this video</div>`;
+        } else {
+          ftDiv.innerHTML = `
+      <table class="fall-event-table">
+        <thead>
+          <tr>
+            <th>TIMESTAMP</th>
+            <th>WINDOW #</th>
+            <th>CONFIDENCE</th>
+            <th>FALL PROBABILITY</th>
+            <th>WALKING %</th>
+            <th>SITTING %</th>
+            <th>LYING %</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${fallEvents
+            .map(
+              (r, i) => `
+            <tr>
+              <td><span class="fall-time-chip">🕒 ${r.time_str}</span></td>
+              <td style="font-family:var(--font-mono);color:var(--text2);">#${String(r.window).padStart(3, "0")}</td>
+              <td>
+                <div class="conf-bar-inline">
+                  <div class="conf-bar-bg"><div class="conf-bar-red" style="width:${r.confidence}%"></div></div>
+                  <span style="font-family:var(--font-mono);font-size:13px;font-weight:700;color:var(--red);margin-left:4px;">${r.confidence}%</span>
+                </div>
+              </td>
+              <td style="font-family:var(--font-mono);color:var(--red);font-weight:600;">${r.probs.Falling}%</td>
+              <td style="font-family:var(--font-mono);color:var(--green);">${r.probs.Walking}%</td>
+              <td style="font-family:var(--font-mono);color:var(--blue);">${r.probs.Sitting}%</td>
+              <td style="font-family:var(--font-mono);color:var(--purple);">${r.probs.Lying}%</td>
+            </tr>
+          `,
+            )
+            .join("")}
+        </tbody>
+      </table>
+    `;
+        }
+
+        /* ── TIMELINE CHART ── */
+        const labels = data.results.map((r) => r.time_str);
+        const walk = data.results.map((r) => r.probs.Walking);
+        const sit = data.results.map((r) => r.probs.Sitting);
+        const lie = data.results.map((r) => r.probs.Lying);
+        const fall = data.results.map((r) => r.probs.Falling);
+
+        const annotations = {};
+        data.results.forEach((r, i) => {
+          if (r.is_fall) {
+            annotations[`fall_${i}`] = {
+              type: "box",
+              xMin: i - 0.5,
+              xMax: i + 0.5,
+              backgroundColor: "rgba(224,40,79,0.1)",
+              borderColor: "rgba(224,40,79,0.35)",
+              borderWidth: 1,
+            };
+          }
+        });
+
+        const gridColor = "rgba(0,0,0,0.06)";
+        const tickColor = "#8890b0";
+        const chartFont = { family: "DM Mono", size: 10 };
+        const tooltipBg = "rgba(255,255,255,0.97)";
+        const tooltipBorder = "rgba(224,224,240,1)";
+
+        if (chartTimeline) chartTimeline.destroy();
+        const ctx1 = document.getElementById("timelineChart").getContext("2d");
+        chartTimeline = new Chart(ctx1, {
+          type: "line",
+          data: {
+            labels,
+            datasets: [
+              {
+                label: "Walking",
+                data: walk,
+                borderColor: "#0db87a",
+                backgroundColor: "rgba(13,184,122,0.07)",
+                tension: 0.4,
+                fill: true,
+                borderWidth: 2,
+                pointRadius: 2,
+                pointHoverRadius: 5,
+              },
+              {
+                label: "Sitting",
+                data: sit,
+                borderColor: "#2c7be5",
+                backgroundColor: "rgba(44,123,229,0.06)",
+                tension: 0.4,
+                fill: true,
+                borderWidth: 2,
+                pointRadius: 2,
+                pointHoverRadius: 5,
+              },
+              {
+                label: "Lying",
+                data: lie,
+                borderColor: "#7c52d9",
+                backgroundColor: "rgba(124,82,217,0.06)",
+                tension: 0.4,
+                fill: true,
+                borderWidth: 2,
+                pointRadius: 2,
+                pointHoverRadius: 5,
+              },
+              {
+                label: "Falling",
+                data: fall,
+                borderColor: "#e0284f",
+                backgroundColor: "rgba(224,40,79,0.09)",
+                tension: 0.4,
+                fill: true,
+                borderWidth: 2.5,
+                pointRadius: 3,
+                pointHoverRadius: 6,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: "index", intersect: false },
+            plugins: {
+              legend: {
+                labels: { color: tickColor, font: chartFont, padding: 14 },
+              },
+              annotation: { annotations },
+              tooltip: {
+                backgroundColor: tooltipBg,
+                borderColor: tooltipBorder,
+                borderWidth: 1,
+                titleColor: "#1a1d2e",
+                bodyColor: "#4a4f6a",
+                callbacks: {
+                  label: (c) =>
+                    ` ${c.dataset.label}: ${c.parsed.y.toFixed(1)}%`,
+                },
+              },
+            },
+            scales: {
+              x: {
+                ticks: { color: tickColor, font: chartFont, maxTicksLimit: 8 },
+                grid: { color: gridColor },
+              },
+              y: {
+                ticks: {
+                  color: tickColor,
+                  font: chartFont,
+                  callback: (v) => v + "%",
+                },
+                grid: { color: gridColor },
+                min: 0,
+                max: 100,
+              },
+            },
+          },
+        });
+
+        /* ── DISTRIBUTION DONUT ── */
+        const ac = data.activity_counts;
+        const distLabels = Object.keys(ac).filter((k) => ac[k] > 0);
+        const distValues = distLabels.map((k) => ac[k]);
+        const distColors = {
+          Walking: "#0db87a",
+          Sitting: "#2c7be5",
+          Lying: "#7c52d9",
+          Falling: "#e0284f",
+        };
+
+        if (chartDist) chartDist.destroy();
+        const ctx2 = document.getElementById("distChart").getContext("2d");
+        chartDist = new Chart(ctx2, {
+          type: "doughnut",
+          data: {
+            labels: distLabels,
+            datasets: [
+              {
+                data: distValues,
+                backgroundColor: distLabels.map((k) => distColors[k]),
+                borderColor: "#ffffff",
+                borderWidth: 3,
+                hoverOffset: 6,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: "66%",
+            plugins: {
+              legend: {
+                position: "bottom",
+                labels: { color: tickColor, padding: 14, font: chartFont },
+              },
+              tooltip: {
+                backgroundColor: tooltipBg,
+                borderColor: tooltipBorder,
+                borderWidth: 1,
+                titleColor: "#1a1d2e",
+                bodyColor: "#4a4f6a",
+                callbacks: {
+                  label: (c) =>
+                    ` ${c.label}: ${c.raw} windows (${Math.round((c.raw / data.total_windows) * 100)}%)`,
+                },
+              },
+            },
+          },
+        });
+
+        /* ── CONFIDENCE DISTRIBUTION ── */
+        const confBuckets = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+        const bucketCounts = new Array(10).fill(0);
+        data.results.forEach((r) => {
+          const idx = Math.min(9, Math.floor(r.probs.Falling / 10));
+          bucketCounts[idx]++;
+        });
+        const bucketColors = bucketCounts.map((_, i) =>
+          i >= 8 ? "rgba(224,40,79,0.8)" : "rgba(44,123,229,0.7)",
+        );
+
+        if (chartConfDist) chartConfDist.destroy();
+        const ctx3 = document.getElementById("confDistChart").getContext("2d");
+        chartConfDist = new Chart(ctx3, {
+          type: "bar",
+          data: {
+            labels: [
+              "0-10",
+              "10-20",
+              "20-30",
+              "30-40",
+              "40-50",
+              "50-60",
+              "60-70",
+              "70-80",
+              "80-90",
+              "90-100",
+            ],
+            datasets: [
+              {
+                label: "Windows",
+                data: bucketCounts,
+                backgroundColor: bucketColors,
+                borderRadius: 5,
+                borderSkipped: false,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: tooltipBg,
+                borderColor: tooltipBorder,
+                borderWidth: 1,
+                titleColor: "#1a1d2e",
+                bodyColor: "#4a4f6a",
+              },
+            },
+            scales: {
+              x: {
+                ticks: {
+                  color: tickColor,
+                  font: { family: "DM Mono", size: 9 },
+                },
+                grid: { display: false },
+              },
+              y: {
+                ticks: {
+                  color: tickColor,
+                  font: { family: "DM Mono", size: 10 },
+                },
+                grid: { color: gridColor },
+              },
+            },
+          },
+        });
+
+        /* ── AVG PROBABILITY PER CLASS ── */
+        const avgWalk =
+          data.results.reduce((s, r) => s + r.probs.Walking, 0) /
+          Math.max(data.results.length, 1);
+        const avgSit =
+          data.results.reduce((s, r) => s + r.probs.Sitting, 0) /
+          Math.max(data.results.length, 1);
+        const avgLie =
+          data.results.reduce((s, r) => s + r.probs.Lying, 0) /
+          Math.max(data.results.length, 1);
+        const avgFall =
+          data.results.reduce((s, r) => s + r.probs.Falling, 0) /
+          Math.max(data.results.length, 1);
+
+        if (chartAvgProb) chartAvgProb.destroy();
+        const ctx4 = document.getElementById("avgProbChart").getContext("2d");
+        chartAvgProb = new Chart(ctx4, {
+          type: "bar",
+          data: {
+            labels: ["Walking", "Sitting", "Lying", "Falling"],
+            datasets: [
+              {
+                data: [avgWalk, avgSit, avgLie, avgFall].map((v) =>
+                  v.toFixed(1),
+                ),
+                backgroundColor: [
+                  "rgba(13,184,122,0.75)",
+                  "rgba(44,123,229,0.75)",
+                  "rgba(124,82,217,0.75)",
+                  "rgba(224,40,79,0.75)",
+                ],
+                borderRadius: 6,
+                borderSkipped: false,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: tooltipBg,
+                borderColor: tooltipBorder,
+                borderWidth: 1,
+                titleColor: "#1a1d2e",
+                bodyColor: "#4a4f6a",
+                callbacks: { label: (c) => ` Avg: ${c.parsed.y}%` },
+              },
+            },
+            scales: {
+              x: {
+                ticks: {
+                  color: tickColor,
+                  font: { family: "DM Mono", size: 10 },
+                },
+                grid: { display: false },
+              },
+              y: {
+                ticks: {
+                  color: tickColor,
+                  font: { family: "DM Mono", size: 10 },
+                  callback: (v) => v + "%",
+                },
+                grid: { color: gridColor },
+                min: 0,
+                max: 100,
+              },
+            },
+          },
+        });
+
+        /* ── FALL RISK OVER TIME ── */
+        if (chartRiskOverTime) chartRiskOverTime.destroy();
+        const ctx5 = document
+          .getElementById("riskOverTimeChart")
+          .getContext("2d");
+        chartRiskOverTime = new Chart(ctx5, {
+          type: "line",
+          data: {
+            labels,
+            datasets: [
+              {
+                label: "Fall Risk",
+                data: fall,
+                borderColor: "#e0284f",
+                backgroundColor: "rgba(224,40,79,0.12)",
+                fill: true,
+                tension: 0.4,
+                borderWidth: 2,
+                pointRadius: 2,
+                pointHoverRadius: 5,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: tooltipBg,
+                borderColor: tooltipBorder,
+                borderWidth: 1,
+                titleColor: "#1a1d2e",
+                bodyColor: "#4a4f6a",
+                callbacks: {
+                  label: (c) => ` Fall Prob: ${c.parsed.y.toFixed(1)}%`,
+                },
+              },
+            },
+            scales: {
+              x: {
+                ticks: {
+                  color: tickColor,
+                  font: { family: "DM Mono", size: 9 },
+                  maxTicksLimit: 6,
+                },
+                grid: { color: gridColor },
+              },
+              y: {
+                ticks: {
+                  color: tickColor,
+                  font: { family: "DM Mono", size: 10 },
+                  callback: (v) => v + "%",
+                },
+                grid: { color: gridColor },
+                min: 0,
+                max: 100,
+              },
+            },
+          },
+        });
+
+        /* ── TIMELINE ROWS ── */
+        const tlContainer = document.getElementById("timelineRows");
+        tlContainer.innerHTML = "";
+        if (!data.results.length) {
+          tlContainer.innerHTML =
+            '<div class="no-data">No windows to display</div>';
+          return;
+        }
+        data.results.forEach((r) => {
+          const p = r.probs;
+          const isFall = r.is_fall;
+          const row = document.createElement("div");
+          row.className = `tl-row ${isFall ? "is-fall" : ""}`;
+          const barW = (v) => Math.max(3, Math.round((v / 100) * 14)) + "px";
+          row.innerHTML = `
+      <span class="tl-time">${r.time_str}</span>
+      <span class="tl-win">#${String(r.window).padStart(3, "0")}</span>
+      <span class="tl-badge badge-${r.class_name}">${r.class_name}</span>
+      <div class="tl-bars">
+        <div class="mini-bar" style="width:${barW(p.Walking)};background:#0db87a;opacity:0.75" title="Walking ${p.Walking}%"></div>
+        <div class="mini-bar" style="width:${barW(p.Sitting)};background:#2c7be5;opacity:0.75" title="Sitting ${p.Sitting}%"></div>
+        <div class="mini-bar" style="width:${barW(p.Lying)};background:#7c52d9;opacity:0.75"  title="Lying ${p.Lying}%"></div>
+        <div class="mini-bar" style="width:${barW(p.Falling)};background:#e0284f;opacity:${isFall ? 1 : 0.5}" title="Falling ${p.Falling}%"></div>
+      </div>
+      <span class="tl-conf ${isFall ? "fall" : "ok"}">${r.confidence}%</span>
+      <div class="tl-alert">
+        ${
+          isFall
+            ? '<span class="alert-chip">🚨 FALL</span>'
+            : '<span class="safe-chip">—</span>'
+        }
+      </div>
+    `;
+          tlContainer.appendChild(row);
+        });
+      }
+
+      /* ── EXPORT REPORT ── */
+      function exportReport() {
+        if (!lastReportData) return;
+        const d = lastReportData;
+        const fallEvents = d.results.filter((r) => r.is_fall);
+        const now = new Date().toLocaleString();
+        const fallPct =
+          d.total_windows > 0
+            ? Math.round((d.total_falls / d.total_windows) * 100)
+            : 0;
+        const maxConf = fallEvents.length
+          ? Math.max(...fallEvents.map((r) => r.confidence))
+          : 0;
+
+        const text = [
+          "=== SENTINEL FALL DETECTION REPORT ===",
+          `Generated: ${now}`,
+          "",
+          "--- VIDEO SUMMARY ---",
+          `Duration:         ${d.duration_str} (${d.duration}s)`,
+          `Resolution:       ${d.resolution}`,
+          `FPS:              ${d.fps}`,
+          `Total Frames:     ${d.total_frames}`,
+          `Motion Frames:    ${d.non_static_frames} (${d.motion_pct}%)`,
+          `Static Skipped:   ${d.static_frames} (${d.static_pct}%)`,
+          `Skeletons Found:  ${d.skeletons}`,
+          `Pose Failures:    ${d.pose_failed}`,
+          "",
+          "--- MODEL CONFIG ---",
+          `Device:           ${d.device.toUpperCase()}`,
+          `Window Size:      60 frames`,
+          `Stride:           15 frames`,
+          `Fall Threshold:   80%`,
+          `Joints:           33 (MediaPipe)`,
+          "",
+          "--- DETECTION SUMMARY ---",
+          `Windows Analyzed: ${d.total_windows}`,
+          `Fall Events:      ${d.total_falls}`,
+          `Fall Risk Score:  ${fallPct}%`,
+          `Peak Confidence:  ${maxConf.toFixed(1)}%`,
+          `Risk Level:       ${fallPct === 0 ? "SAFE" : fallPct < 30 ? "MEDIUM" : "HIGH RISK"}`,
+          "",
+          "--- ACTIVITY DISTRIBUTION ---",
+          ...Object.entries(d.activity_counts).map(
+            ([k, v]) => `  ${k.padEnd(10)} ${v} windows`,
+          ),
+          "",
+          "--- FALL EVENT TIMESTAMPS ---",
+          ...(fallEvents.length === 0
+            ? ["  No fall events detected."]
+            : fallEvents.map(
+                (r) =>
+                  `  [${r.time_str}] Window #${r.window} — Confidence: ${r.confidence}% — Fall Prob: ${r.probs.Falling}%`,
+              )),
+          "",
+          "--- WINDOW-BY-WINDOW RESULTS ---",
+          ...d.results.map(
+            (r) =>
+              `  ${r.time_str} | Win#${String(r.window).padStart(3, "0")} | ${r.class_name.padEnd(8)} | ${r.confidence}% | ${r.is_fall ? "FALL" : "OK"}`,
+          ),
+          "",
+          "=== END OF REPORT ===",
+        ].join("\n");
+
+        const blob = new Blob([text], { type: "text/plain" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `sentinel_report_${Date.now()}.txt`;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+
+      /* ── RESET ── */
+      function resetPage() {
+        document.getElementById("uploadSection").style.display = "block";
+        document.getElementById("processingSection").style.display = "none";
+        document.getElementById("resultsSection").style.display = "none";
+        document.getElementById("fileInput").value = "";
+        for (let i = 0; i < 5; i++)
+          document.getElementById("s" + i).className = "step-item";
+        lastReportData = null;
+      }
+    </script>
+  </body>
+</html>
